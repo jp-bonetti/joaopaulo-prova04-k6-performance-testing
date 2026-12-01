@@ -1,21 +1,23 @@
 import { htmlReport } from 'https://raw.githubusercontent.com/benc-uk/k6-reporter/latest/dist/bundle.js';
 import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.1/index.js';
 import http from 'k6/http';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import { Trend, Rate } from 'k6/metrics';
 
-export const getContactsDuration = new Trend('get_contacts', true);
+export const getCrocodilesDuration = new Trend('get_crocodiles', true);
 export const RateContentOK = new Rate('content_OK');
 
 export const options = {
   thresholds: {
-    http_req_failed: ['rate<0.30'],
-    get_contacts: ['p(99)<500'],
+    http_req_failed: ['rate<0.05'],
+    get_crocodiles: ['p(99)<500'],
     content_OK: ['rate>0.95']
   },
   stages: [
-    { duration: '5s', target: 2 },
-    { duration: '5s', target: 6 }
+    { duration: '10s', target: 5 },
+    { duration: '10s', target: 10 },
+    { duration: '10s', target: 10 },
+    { duration: '10s', target: 0 }
   ]
 };
 
@@ -27,23 +29,40 @@ export function handleSummary(data) {
 }
 
 export default function () {
-  const baseUrl = 'https://test.k6.io/';
+  const baseUrl = 'https://test-api.k6.io/public/crocodiles/';
+  const res = http.get(baseUrl, { headers: { Accept: 'application/json' } });
+  let body = null;
+  let validJson = false;
 
-  const params = {
-    headers: {
-      'Content-Type': 'application/json'
-    }
-  };
+  try {
+    body = res.json();
+    validJson = true;
+  } catch {
+    body = null;
+  }
 
-  const OK = 200;
+  const validList = Array.isArray(body) && body.length > 0;
+  const validContent =
+    validList &&
+    body.every(
+      (crocodile) =>
+        crocodile !== null &&
+        typeof crocodile.id === 'number' &&
+        typeof crocodile.name === 'string' &&
+        typeof crocodile.sex === 'string' &&
+        typeof crocodile.date_of_birth === 'string' &&
+        typeof crocodile.age === 'number'
+    );
 
-  const res = http.get(`${baseUrl}`, params);
-
-  getContactsDuration.add(res.timings.duration);
-
-  RateContentOK.add(res.status === OK);
+  getCrocodilesDuration.add(res.timings.duration);
+  RateContentOK.add(res.status === 200 && validContent);
 
   check(res, {
-    'GET Contacts - Status 200': () => res.status === OK
+    'GET Crocodiles - Status 200': (r) => r.status === 200,
+    'GET Crocodiles - Valid JSON': () => validJson,
+    'GET Crocodiles - Non-empty list': () => validList,
+    'GET Crocodiles - Valid content': () => validContent
   });
+
+  sleep(1);
 }
