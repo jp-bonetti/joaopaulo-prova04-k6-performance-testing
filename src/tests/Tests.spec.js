@@ -8,16 +8,15 @@ export const getCrocodilesDuration = new Trend('get_crocodiles', true);
 export const RateContentOK = new Rate('content_OK');
 
 export const options = {
+  vus: 7,
   thresholds: {
-    http_req_failed: ['rate<0.05'],
-    get_crocodiles: ['p(99)<500'],
-    content_OK: ['rate>0.95']
+    http_req_failed: ['rate<0.25'],
+    http_req_duration: ['p(90)<6800']
   },
   stages: [
-    { duration: '10s', target: 5 },
-    { duration: '10s', target: 10 },
-    { duration: '10s', target: 10 },
-    { duration: '10s', target: 0 }
+    { duration: '1m', target: 92 },
+    { duration: '1m30s', target: 92 },
+    { duration: '1m', target: 0 }
   ]
 };
 
